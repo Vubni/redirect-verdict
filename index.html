@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redirect Verdict · Migration checks</title>
+<style>
+:root{color-scheme:dark;--ink:#eeeee9;--muted:#a9aaa0;--line:#393b32;--accent:#d9f084}
+*{box-sizing:border-box}body{margin:0;background:#171914;color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{width:min(980px,100% - 44px);margin:56px auto}small,.muted{color:var(--muted)}
+h1{font-size:clamp(2.1rem,7vw,4.6rem);letter-spacing:-.07em;margin:10px 0 0;line-height:1}
+h2{font-size:1.13rem}p{max-width:62ch}.eyebrow{letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:700}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:26px 0 18px}button{border:1px solid var(--line);border-radius:8px;color:var(--ink);background:#26291f;padding:10px 14px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--accent)}button.primary{margin-left:auto;background:var(--accent);color:#171914;font-weight:700}
+.inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+textarea{width:100%;min-height:180px;border:1px solid var(--line);border-radius:9px;padding:12px;background:#20221b;color:var(--ink);font:13px/1.45 ui-monospace,monospace;resize:vertical}
+label{display:block;font-weight:650;margin-bottom:6px}section{margin-top:22px;border:1px solid var(--line);border-radius:10px;padding:18px;background:#20221b}
+.badge{font-size:1.1rem;font-weight:750;color:var(--accent)}.warn{color:#ffb693}
+ul{padding-left:22px}li{margin:6px 0;overflow-wrap:anywhere}
+@media(max-width:640px){main{margin:28px auto}.inputs{grid-template-columns:1fr}button.primary{margin-left:0}}
+</style>
+<main>
+ <div class="eyebrow">Tools &amp; Toolkits · Agent Stack 48</div>
+ <h1>Redirect Verdict</h1>
+ <p class="muted">Check that short links survived a migration before approving the cutover. Compare the two exports, then see exactly what changed.</p>
+ <div class="toolbar"><button id="sample-a">Load migration with drift</button><button id="sample-b">Load clean migration</button><button id="run" class="primary">Compare snapshots</button></div>
+ <div class="inputs">
+  <div><label for="before">Before · JSON export</label><textarea id="before" spellcheck="false"></textarea></div>
+  <div><label for="after">After · JSON export</label><textarea id="after" spellcheck="false"></textarea></div>
+ </div>
+ <section aria-live="polite"><div id="verdict" class="badge"></div><small id="counts"></small><ul id="findings"></ul></section>
+ <p class="muted"><small>Runs locally in your browser. Does not fetch links, check DNS or verify visit history. The demo and MCP server use the same comparison function.</small></p>
+</main>
+<script type="module">
+import {compare,fixtures} from './core.mjs';
+const get=id=>document.getElementById(id);
+const names={missing_link:'Missing link',extra_link:'New link not in baseline',destination_changed:'Destination changed',campaign_changed:'Campaign parameters changed',redirect_status_changed:'Expected redirect status changed'};
+function load(id){[get('before').value,get('after').value]=fixtures[id].map(x=>JSON.stringify(x,null,2));run();}
+function run(){
+ let result;
+ try{result=compare(JSON.parse(get('before').value),JSON.parse(get('after').value));}
+ catch{result={decision:'invalid_input',error:'Check the JSON syntax of both exports.'};}
+ const v=get('verdict'), list=get('findings');
+ v.classList.toggle('warn',result.decision!=='clean');
+ v.textContent={clean:'Clear to proceed on export data',block:'Review required',invalid_input:'Input could not be checked'}[result.decision];
+ get('counts').textContent=result.error??(result.before_count+' before · '+result.after_count+' after · '+result.findings.length+' findings');
+ list.replaceChildren();
+ for(const f of result.findings??[]){
+  const li=document.createElement('li');li.textContent=f.domain+'/'+f.slug+' — '+names[f.kind];list.append(li);
+ }
+}
+get('sample-a').onclick=()=>load('case-a'); get('sample-b').onclick=()=>load('case-b'); get('run').onclick=run;load('case-a');
+</script>
+</html>
